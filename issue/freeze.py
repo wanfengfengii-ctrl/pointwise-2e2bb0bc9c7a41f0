@@ -1,7 +1,7 @@
 from uuid import uuid4
 
 from draft.revisions import load_verified_revision
-from service import ApiError, json_text, json_value, transaction
+from service import ApiError, json_text, json_value
 
 
 def ensure_release_schema(db):
@@ -17,16 +17,15 @@ def ensure_release_schema(db):
 
 
 def freeze_draft(db, draft_id):
-    with transaction(db):
-        version = load_verified_revision(db, draft_id)
-        if not version['order']:
-            raise ApiError(422, 'empty_draft', draft_id=draft_id, stroke_ids=[])
-        release_id = 'r-' + uuid4().hex
-        release = {'release_id': release_id, **version}
-        db.execute('INSERT INTO releases VALUES (?, ?, ?, ?)', (
-            release_id, draft_id, version['revision'], json_text(release),
-        ))
-        return release
+    version = load_verified_revision(db, draft_id)
+    if not version['order']:
+        raise ApiError(422, 'empty_draft', draft_id=draft_id, stroke_ids=[])
+    release_id = 'r-' + uuid4().hex
+    release = {'release_id': release_id, **version}
+    db.execute('INSERT INTO releases VALUES (?, ?, ?, ?)', (
+        release_id, draft_id, version['revision'], json_text(release),
+    ))
+    return release
 
 
 def get_release(db, release_id):

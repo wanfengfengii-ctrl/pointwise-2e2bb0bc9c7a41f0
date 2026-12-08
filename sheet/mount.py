@@ -1,12 +1,11 @@
-from service import ApiError, transaction
+from service import ApiError
 from sheet.bounds import make_bounds
 from sheet.catalog import get_paper, register_paper
 
 
 def mount_paper(db, paper_id, width, height, orientation, session_id):
     bounds = make_bounds(width, height, orientation)
-    with transaction(db):
-        return register_paper(db, paper_id, bounds, session_id)
+    return register_paper(db, paper_id, bounds, session_id)
 
 
 def require_mounted_paper(db, paper_id):

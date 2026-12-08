@@ -1,5 +1,5 @@
 from issue.tickets import get_ticket
-from service import ApiError, json_text, transaction
+from service import ApiError, json_text
 
 
 def ensure_pickup_schema(db):
@@ -24,16 +24,15 @@ def confirmed_task(db, ticket_id):
 
 
 def confirm_pickup(db, ticket_id, task_id, paper_id, release_id):
-    with transaction(db):
-        ticket = get_ticket(db, ticket_id)
-        if (ticket.paper_id, ticket.release_id) != (paper_id, release_id):
-            raise ApiError(409, 'pickup_binding_conflict', ticket_id=ticket_id)
-        existing = confirmed_task(db, ticket_id)
-        if existing is not None and existing != task_id:
-            raise ApiError(409, 'pickup_task_conflict', ticket_id=ticket_id)
-        other_ticket = db.execute('SELECT ticket_id FROM pickup_confirmations WHERE task_id = ?', (task_id,)).fetchone()
-        if other_ticket is not None and other_ticket['ticket_id'] != ticket_id:
-            raise ApiError(409, 'pickup_task_conflict', ticket_id=ticket_id)
-        if existing is None:
-            db.execute('INSERT INTO pickup_confirmations VALUES (?, ?)', (ticket_id, task_id))
-        return {'ticket_id': ticket_id, 'task_id': task_id, 'paper_id': paper_id, 'release_id': release_id}
+    ticket = get_ticket(db, ticket_id)
+    if (ticket.paper_id, ticket.release_id) != (paper_id, release_id):
+        raise ApiError(409, 'pickup_binding_conflict', ticket_id=ticket_id)
+    existing = confirmed_task(db, ticket_id)
+    if existing is not None and existing != task_id:
+        raise ApiError(409, 'pickup_task_conflict', ticket_id=ticket_id)
+    other_ticket = db.execute('SELECT ticket_id FROM pickup_confirmations WHERE task_id = ?', (task_id,)).fetchone()
+    if other_ticket is not None and other_ticket['ticket_id'] != ticket_id:
+        raise ApiError(409, 'pickup_task_conflict', ticket_id=ticket_id)
+    if existing is None:
+        db.execute('INSERT INTO pickup_confirmations VALUES (?, ?)', (ticket_id, task_id))
+    return {'ticket_id': ticket_id, 'task_id': task_id, 'paper_id': paper_id, 'release_id': release_id}

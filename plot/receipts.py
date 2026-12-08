@@ -1,7 +1,7 @@
 from uuid import uuid4
 
 from plot.journal import get_task_by_ticket
-from service import ApiError, json_text, json_value, transaction
+from service import ApiError, json_text, json_value
 
 
 def ensure_receipt_schema(db):
@@ -43,15 +43,14 @@ def get_first_receipt(db, task_id, stroke_id):
 
 
 def read_ticket_receipts(db, ticket_id):
-    with transaction(db, write=False):
-        task = get_task_by_ticket(db, ticket_id)
-        if task is None:
-            raise ApiError(404, 'plot_ticket_unclaimed', ticket_id=ticket_id)
-        rows = db.execute('SELECT document FROM first_receipts WHERE task_id = ? ORDER BY position', (
-            task['task_id'],
-        ))
-        ticket = task['ticket']
-        return {
-            'task_id': task['task_id'], 'ticket_id': ticket_id, 'paper_id': ticket.paper_id,
-            'release_id': ticket.release_id, 'receipts': [json_value(row['document']) for row in rows],
-        }
+    task = get_task_by_ticket(db, ticket_id)
+    if task is None:
+        raise ApiError(404, 'plot_ticket_unclaimed', ticket_id=ticket_id)
+    rows = db.execute('SELECT document FROM first_receipts WHERE task_id = ? ORDER BY position', (
+        task['task_id'],
+    ))
+    ticket = task['ticket']
+    return {
+        'task_id': task['task_id'], 'ticket_id': ticket_id, 'paper_id': ticket.paper_id,
+        'release_id': ticket.release_id, 'receipts': [json_value(row['document']) for row in rows],
+    }

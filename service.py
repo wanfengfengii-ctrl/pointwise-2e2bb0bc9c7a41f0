@@ -115,7 +115,14 @@ class JsonHandler(BaseHTTPRequestHandler):
             path = tuple(unquote(part) for part in urlsplit(self.path).path.split('/') if part)
             body = self._read_body() if method == 'POST' else None
             with closing(connect(self.server.db_path)) as db:
-                result = self.dispatch(db, method, path, body)
+                db.execute('BEGIN' if method == 'GET' else 'BEGIN IMMEDIATE')
+                try:
+                    result = self.dispatch(db, method, path, body)
+                except BaseException:
+                    db.rollback()
+                    raise
+                else:
+                    db.commit()
             status = 200
         except ApiError as exc:
             result, status = exc.response, exc.status

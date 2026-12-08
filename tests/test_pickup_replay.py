@@ -5,7 +5,7 @@ from copy import deepcopy
 from issue.payload import read_ticket_payload
 from issue.pickup import confirmed_task
 from plot.intake import accept_pickup
-from service import ApiError, connect
+from service import ApiError, connect, transaction
 from tests.support import ClassroomTests, stroke
 
 
@@ -42,7 +42,8 @@ class PickupReplayTests(ClassroomTests):
         verified = room.teacher('/internal/pickup-payload', {'ticket': ticket})
         # Commit the exact intake step, then stop before the separate confirmation step.
         with closing(connect(room.plot_db)) as db:
-            task_id = accept_pickup(db, read_ticket_payload(verified), 'P')
+            with transaction(db):
+                task_id = accept_pickup(db, read_ticket_payload(verified), 'P')
         with closing(connect(room.teacher_db)) as db:
             self.assertIsNone(confirmed_task(db, 'T'))
         room.stop_plot()

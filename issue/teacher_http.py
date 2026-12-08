@@ -7,6 +7,9 @@ from delivery.lookup import read_delivery_by_id, read_delivery_by_paper
 from delivery.seal import ensure_delivery_schema, seal_delivery
 from draft.preview import create_preview, revise_preview
 from draft.revisions import ensure_draft_schema, load_verified_revision
+from guide.actions import guide_action
+from guide.sync import build_snapshot
+from guide.views import read_guide_view
 from issue.freeze import ensure_release_schema, freeze_draft, get_release
 from issue.payload import read_ticket_payload
 from issue.pickup import confirm_pickup, ensure_pickup_schema, get_pickup_payload
@@ -46,8 +49,11 @@ class TeacherHandler(JsonHandler):
                 return freeze_draft(db, identifier(body, 'draft_id'))
             case ('tickets',):
                 payload = issue_ticket(db, identifier(body, 'ticket_id'), identifier(body, 'paper_id'),
-                                       identifier(body, 'release_id'))
+                                       identifier(body, 'release_id'), body.get('guide_routes'))
                 return payload.as_json()
+            case ('guide',):
+                return guide_action(db, identifier(body, 'ticket_id'), identifier(body, 'request_id'),
+                                    identifier(body, 'action'), body.get('route_id'), self.server.peer_url)
             case ('deliveries',):
                 return seal_delivery(db, identifier(body, 'delivery_id'), identifier(body, 'ticket_id'),
                                      self.server.peer_url)
@@ -60,6 +66,8 @@ class TeacherHandler(JsonHandler):
 
     def _lookup(self, db, path):
         match path:
+            case ('internal', 'guide', ticket_id):
+                return build_snapshot(db, ticket_id)
             case ('sheets', paper_id, 'delivery'):
                 return read_delivery_by_paper(db, paper_id)
             case ('sheets', paper_id):
@@ -70,6 +78,8 @@ class TeacherHandler(JsonHandler):
                 return get_release(db, release_id)
             case ('tickets', ticket_id):
                 return get_ticket(db, ticket_id).as_json()
+            case ('guide', ticket_id):
+                return read_guide_view(db, ticket_id)
             case ('deliveries', delivery_id):
                 return read_delivery_by_id(db, delivery_id)
         raise ApiError(404, 'unknown_route')
@@ -103,7 +113,8 @@ def main(argv=None):
         if not isinstance(document, dict):
             raise ApiError(400, 'expected_object')
         with closing(open_teacher_database(args.db)) as db:
-            revision = revise_preview(db, args.draft_id, document.get('strokes'))
+            with transaction(db):
+                revision = revise_preview(db, args.draft_id, document.get('strokes'))
     except ApiError as exc:
         print(json_text({'status': exc.status, **exc.response}), file=sys.stderr)
         return 1

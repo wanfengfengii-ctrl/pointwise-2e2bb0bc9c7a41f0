@@ -15,3 +15,16 @@ def fetch_plot_evidence(plot_url, ticket_id):
     if not isinstance(evidence.get('receipts'), list):
         raise ApiError(502, 'invalid_plot_evidence', field='receipts')
     return evidence
+
+
+def fetch_guide_evidence(plot_url, ticket_id):
+    path = f'/internal/tickets/{path_id(ticket_id)}/guide-evidence'
+    try:
+        evidence = request_json(plot_url, path)
+    except ApiError as exc:
+        if exc.status == 404 and exc.response['error'] == 'plot_ticket_unclaimed':
+            return None
+        raise
+    if not isinstance(evidence.get('stroke_evidence'), dict):
+        raise ApiError(502, 'invalid_plot_evidence', field='stroke_evidence')
+    return evidence
